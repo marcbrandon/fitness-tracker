@@ -3,6 +3,7 @@ import Header from './Header'
 import Navigation from './Navigation'
 import ChatButton from '@/components/chat/ChatButton'
 import ChatOverlay from '@/components/chat/ChatOverlay'
+import ViewportDebug from './ViewportDebug'
 import { useChatContext } from '@/hooks/useChatContext'
 
 const APP_VERSION = 'v0.10.0'
@@ -31,7 +32,10 @@ export default function Layout({ children }) {
         >
           <div className="flex items-center gap-4">
             <span>{today}</span>
-            <span>{APP_VERSION}</span>
+            {/* Tapping the version toggles the temporary viewport readout. */}
+            <button type="button" onClick={() => window.dispatchEvent(new Event('fitness-viewport-debug-toggle'))} className="hover:text-foreground transition-colors">
+              {APP_VERSION}
+            </button>
           </div>
           <Link to="/import" className="hover:text-foreground transition-colors">
             Import data
@@ -40,6 +44,7 @@ export default function Layout({ children }) {
       </footer>
       <ChatButton isOpen={chatOpen} onClick={() => setChatOpen((o) => !o)} corner={corner} onCornerChange={setCorner} />
       <ChatOverlay isOpen={chatOpen} onClose={() => setChatOpen(false)} chat={chat} corner={corner} />
+      <ViewportDebug />
     </div>
   )
 }

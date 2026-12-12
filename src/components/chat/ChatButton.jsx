@@ -75,6 +75,7 @@ export default function ChatButton({ isOpen, onClick, corner, onCornerChange }) 
   return (
     <button
       ref={btnRef}
+      data-chat-fab
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
