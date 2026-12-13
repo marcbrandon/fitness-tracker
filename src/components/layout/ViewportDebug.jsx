@@ -16,6 +16,68 @@ const rect = (el) => {
   return `top ${round(r.top)} bottom ${round(r.bottom)} h ${round(r.height)}`
 }
 
+// Event log, recorded from page load whether or not the readout is showing,
+// so turning it on after the bug appears still shows what led up to it.
+const MAX_LOG = 40
+const SHOWN_LOG = 14
+const eventLog = []
+const stamp = () => new Date().toTimeString().slice(0, 8)
+const logEvent = (text) => {
+  const vv = window.visualViewport
+  const vvh = vv ? round(vv.height) : 'n/a'
+  eventLog.push(`${stamp()} ${text} [vv ${vvh} in ${window.innerHeight}]`)
+  if (eventLog.length > MAX_LOG) eventLog.shift()
+}
+
+function startEventLog() {
+  if (typeof window === 'undefined' || window.__viewportLogStarted) return
+  window.__viewportLogStarted = true
+  const vv = window.visualViewport
+  const root = document.documentElement
+  let lastVvHeight = vv?.height
+  let lastInner = window.innerHeight
+  let wasValid = !vv || vv.height > 0
+  logEvent('page load')
+
+  vv?.addEventListener('resize', () => {
+    const valid = vv.height > 0
+    if (valid !== wasValid) logEvent(valid ? 'vv valid again' : '!!! vv INVALID')
+    else if (Math.abs(vv.height - lastVvHeight) >= 1) logEvent(`vv resize ${round(lastVvHeight)} -> ${round(vv.height)}`)
+    wasValid = valid
+    lastVvHeight = vv.height
+  })
+  window.addEventListener('resize', () => {
+    if (window.innerHeight !== lastInner) logEvent(`window resize ${lastInner} -> ${window.innerHeight}`)
+    lastInner = window.innerHeight
+  })
+  const fieldTag = (e) => {
+    const tag = e.target?.tagName
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' ? tag.toLowerCase() : null
+  }
+  document.addEventListener('focusin', (e) => { const t = fieldTag(e); if (t) logEvent(`focus ${t}`) })
+  document.addEventListener('focusout', (e) => { const t = fieldTag(e); if (t) logEvent(`blur ${t}`) })
+  document.addEventListener('visibilitychange', () => logEvent(`app ${document.visibilityState}`))
+  window.addEventListener('pageshow', (e) => { if (e.persisted) logEvent('page restored') })
+  window.addEventListener('orientationchange', () => logEvent('orientation change'))
+
+  // Chat state: the sheet locks root scrolling while open on mobile and sets
+  // data-chat-typing while the message box has focus.
+  let lastOverflow = root.style.overflow
+  let lastTyping = 'chatTyping' in root.dataset
+  new MutationObserver(() => {
+    if (root.style.overflow !== lastOverflow) {
+      logEvent(root.style.overflow === 'hidden' ? 'chat open (scroll locked)' : 'chat closed (scroll unlocked)')
+      lastOverflow = root.style.overflow
+    }
+    const typing = 'chatTyping' in root.dataset
+    if (typing !== lastTyping) {
+      logEvent(typing ? 'typing on' : 'typing off')
+      lastTyping = typing
+    }
+  }).observe(root, { attributes: true, attributeFilter: ['style', 'data-chat-typing'] })
+}
+startEventLog()
+
 function readViewport() {
   const vv = window.visualViewport
   const root = document.documentElement
@@ -110,6 +172,10 @@ export default function ViewportDebug() {
         <div key={key}>
           <span className="text-white/60">{key}:</span> {value}
         </div>
+      ))}
+      <div className="mt-1 pt-1 border-t border-white/30 text-white/60">recent events:</div>
+      {eventLog.slice(-SHOWN_LOG).map((line, i) => (
+        <div key={i} className={line.includes('INVALID') ? 'text-red-400' : undefined}>{line}</div>
       ))}
     </div>,
     document.body

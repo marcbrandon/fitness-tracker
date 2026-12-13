@@ -41,7 +41,16 @@ function useSheetViewport(active) {
     if (!active || !vv) return
     const desktop = window.matchMedia(DESKTOP_QUERY)
     const update = () => {
-      setViewport(desktop.matches ? null : {
+      // iOS WebKit sometimes reports a corrupt visual viewport (seen on
+      // device: height -33554432, its minimum layout value). Placing the
+      // sheet from that puts it at the top of the screen, so fall back to
+      // the normal CSS bottom sheet until the numbers make sense again.
+      const valid =
+        vv.height > 0 &&
+        vv.height <= window.innerHeight + 1 &&
+        vv.offsetTop >= 0 &&
+        vv.offsetTop < window.innerHeight
+      setViewport(desktop.matches || !valid ? null : {
         top: vv.offsetTop,
         height: vv.height,
       })
